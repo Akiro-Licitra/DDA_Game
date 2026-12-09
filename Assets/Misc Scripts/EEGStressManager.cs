@@ -164,7 +164,7 @@ public class EEGStressManager : MonoBehaviour
     void Start()
     {
         SessionLogger.Begin(this, ActiveMode.ToString());
-        SessionLogger.Log("session_start", ActiveMode.ToString(), $"participant={participantId}");
+        SessionLogger.Log("session_start", ActiveMode.ToString(), $"participant={participantId};wallclock={System.DateTime.Now:O}");
         Debug.Log($"[DDA] Active mode: {ActiveMode}");
 
         if (debugMood != DebugMoodOverride.Live || DebugHighStress || DebugStaminaDrain || DebugRapidFire ||
@@ -194,6 +194,8 @@ public class EEGStressManager : MonoBehaviour
             var args = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
             {
+                if (string.Equals(args[i], "-participant", System.StringComparison.OrdinalIgnoreCase))
+                    participantId = args[i + 1];
                 if (!string.Equals(args[i], "-ddamode", System.StringComparison.OrdinalIgnoreCase)) continue;
                 switch (args[i + 1].ToLowerInvariant())
                 {

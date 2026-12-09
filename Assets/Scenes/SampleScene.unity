@@ -2071,9 +2071,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EEGStressManager
   eegReceiver: {fileID: 369985258}
   player: {fileID: 1184747702}
-  ddaMode: 0
+  ddaMode: 1
   allowCommandLineOverride: 1
-  allowExperimenterHotkey: 1
+  allowExperimenterHotkey: 0
   modeHotkey: 291
   participantId: 
   sampleLogInterval: 2
@@ -2085,14 +2085,14 @@ MonoBehaviour:
   modifierDurationMin: 10
   modifierDurationMax: 15
   smoothingTau: 4
-  requireLiveSignal: 0
+  requireLiveSignal: 1
   unfocusThreshold: 0.4
   moderateThreshold: 0.65
   overFocusThreshold: 0.85
   perfHarderThreshold: 0.4
   perfEasierThreshold: -0.3
   perfModerateThreshold: -0.15
-  debugMood: 0
+  debugMood: 1
   DebugHighStress: 0
   DebugStaminaDrain: 0
   DebugRapidFire: 0
@@ -2100,6 +2100,7 @@ MonoBehaviour:
   DebugSlowFire: 0
   DebugSlowProjectile: 0
   DebugStaminaBoost: 0
+  DebugShield: 0
 --- !u!1 &418012481
 GameObject:
   m_ObjectHideFlags: 0
@@ -4400,6 +4401,7 @@ MonoBehaviour:
   plates:
   - plate: {fileID: 99014098}
     wireRoot: {fileID: 623087866}
+    extraWirePieces: []
     orbAnchor: {fileID: 647373834}
     flipOrbSide: 1
     stripes: []
@@ -4408,6 +4410,7 @@ MonoBehaviour:
     activated: 0
   - plate: {fileID: 1849050368}
     wireRoot: {fileID: 339351079}
+    extraWirePieces: []
     orbAnchor: {fileID: 0}
     flipOrbSide: 0
     stripes: []
@@ -4416,6 +4419,7 @@ MonoBehaviour:
     activated: 0
   - plate: {fileID: 1720687950}
     wireRoot: {fileID: 1223466941}
+    extraWirePieces: []
     orbAnchor: {fileID: 0}
     flipOrbSide: 0
     stripes: []
@@ -4424,6 +4428,7 @@ MonoBehaviour:
     activated: 0
   - plate: {fileID: 588897778}
     wireRoot: {fileID: 1353820558}
+    extraWirePieces: []
     orbAnchor: {fileID: 1137461529}
     flipOrbSide: 1
     stripes: []
@@ -4432,6 +4437,7 @@ MonoBehaviour:
     activated: 0
   - plate: {fileID: 283256042}
     wireRoot: {fileID: 722789090}
+    extraWirePieces: []
     orbAnchor: {fileID: 0}
     flipOrbSide: 0
     stripes: []
@@ -4448,6 +4454,8 @@ MonoBehaviour:
   stripeHeightOffset: 0.02
   wireRevealSpeed: 15
   stripeColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  healAtPlateCount: 0200000004000000
+  healAmount: 2
   orbSurfaceNudge: 0
 --- !u!4 &1043562545
 Transform:

@@ -25,11 +25,16 @@ freq_bands = OrderedDict(freq_bands)
 
 raw1 = []
 
+file_tag = ""   # set from --tag (e.g. participant ID)
+
 def save_raw_data(start_time, raw):
     # global result_folder_path
     info = mne.create_info(ch_names=channel_names, sfreq=sampling_rate, ch_types='eeg')
     raw_array = mne.io.RawArray(np.array(raw).T, info)
-    raw_array.save(f'EEG_raw.fif', overwrite=True)
+    prefix = f"{file_tag}_" if file_tag else ""
+    name = f"EEG_raw_{prefix}{start_time:%Y%m%d_%H%M%S}.fif"   # unique per run, never overwrites
+    raw_array.save(name, overwrite=False)
+    print(f"Saved raw EEG to {os.path.abspath(name)}")
 
 def cleanup_function():
     save_raw_data(start_time, raw1)
@@ -162,7 +167,10 @@ if __name__ == "__main__":
     parser.add_argument("--ip", default="127.0.0.1", help="The ip of the OSC server")
     parser.add_argument("--port", type=int, default=6969, help="The port the OSC server is listening on")
     parser.add_argument("--folderpath", type=str, default="", help="The folder where to save the trial results.")
+    parser.add_argument("--tag", type=str, default="", help="Label added to the raw EEG file name (e.g. participant ID).")
     args = parser.parse_args()
+    file_tag = args.tag
+    print(f"Recording started {start_time.isoformat()}")
 
     # HARDCODED_MAIN_RESULTS_PATH = "User-study"
     # result_folder_path = os.path.join(HARDCODED_MAIN_RESULTS_PATH,args.folderpath)
