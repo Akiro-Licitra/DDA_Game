@@ -2,8 +2,11 @@ using UnityEngine;
 
 /// <summary>
 /// Attach alongside EnemyAI. Fires pellets at the player.
-/// When FastProjectile modifier is active, pellets move faster AND glow purple.
-/// Requires GlowEffect on the pellet prefab.
+/// Pellet fire rate / speed are driven by the DDA modifiers in EEGStressManager:
+///   Harder (user unfocused):  RapidFire (x2 rate), FastProjectile (x2 speed, purple glow)
+///   Easier (user over-focused): SlowFire (x0.5 rate), SlowProjectile (x0.5 speed, cyan glow)
+/// Pellets get an EnemyPellet component (added automatically) that damages the player
+/// and is blocked by player balls.
 /// </summary>
 public class EnemyShooter : MonoBehaviour
 {
@@ -12,18 +15,22 @@ public class EnemyShooter : MonoBehaviour
     public GameObject pelletPrefab;
 
     [Header("Firing parameters")]
-    public float baseFireRate    = 2.5f;
+    public float baseFireRate    = 2.5f;   // seconds between shots
     public float shootRange      = 20f;
     public float basePelletSpeed = 18f;
+    public int   pelletDamage    = 1;      // player has 6 HP
 
-    [Header("Stress scaling")]
-    public float highStressFireRateMultiplier  = 1.5f;
-    public float highStressPelletSpeedMult     = 1.3f;
-    public float rapidFireMultiplier           = 2.0f;
-    public float fastProjectileMultiplier      = 2.0f;
+    [Header("Harder modifiers")]
+    public float rapidFireMultiplier      = 2.0f;
+    public float fastProjectileMultiplier = 2.0f;
+
+    [Header("Easier modifiers")]
+    public float slowFireMultiplier       = 0.5f;
+    public float slowProjectileMultiplier = 0.5f;
 
     [Header("Glow colors")]
-    public Color fastProjectileGlowColor = new Color(0.7f, 0.1f, 1f, 1f); // purple
+    public Color fastProjectileGlowColor = new Color(0.7f, 0.1f, 1f, 1f);   // purple
+    public Color slowProjectileGlowColor = new Color(0.1f, 0.8f, 1f, 1f);   // cyan
 
     [Header("Spawn offset")]
     public float muzzleOffset = 1.2f;
@@ -62,26 +69,24 @@ public class EnemyShooter : MonoBehaviour
 
     private float ComputeFireInterval()
     {
-        float multiplier = 1f;
-        if (EEGStressManager.Instance != null)
+        float rate = 1f;
+        var m = EEGStressManager.Instance;
+        if (m != null)
         {
-            if (EEGStressManager.Instance.StressTier >= 2)
-                multiplier = Mathf.Max(multiplier, highStressFireRateMultiplier);
-            if (EEGStressManager.Instance.RapidFireActive)
-                multiplier = Mathf.Max(multiplier, rapidFireMultiplier);
+            if (m.RapidFireActive) rate *= rapidFireMultiplier;
+            if (m.SlowFireActive)  rate *= slowFireMultiplier;
         }
-        return baseFireRate / multiplier;
+        return baseFireRate / rate;
     }
 
     private float ComputePelletSpeed()
     {
         float speed = basePelletSpeed;
-        if (EEGStressManager.Instance != null)
+        var m = EEGStressManager.Instance;
+        if (m != null)
         {
-            if (EEGStressManager.Instance.StressTier >= 2)
-                speed *= highStressPelletSpeedMult;
-            if (EEGStressManager.Instance.FastProjectileActive)
-                speed *= fastProjectileMultiplier;
+            if (m.FastProjectileActive) speed *= fastProjectileMultiplier;
+            if (m.SlowProjectileActive) speed *= slowProjectileMultiplier;
         }
         return speed;
     }
@@ -93,7 +98,11 @@ public class EnemyShooter : MonoBehaviour
 
         GameObject pellet = Instantiate(pelletPrefab, spawnPos, Quaternion.LookRotation(toPlayer));
 
-        // Apply velocity
+        // Damage + ball-blocking behaviour (added here if the prefab doesn't have it)
+        EnemyPellet ep = pellet.GetComponent<EnemyPellet>();
+        if (ep == null) ep = pellet.AddComponent<EnemyPellet>();
+        ep.Init(pelletDamage);
+
         Rigidbody pelletRb = pellet.GetComponent<Rigidbody>();
         if (pelletRb != null)
         {
@@ -101,14 +110,16 @@ public class EnemyShooter : MonoBehaviour
             pelletRb.useGravity     = false;
         }
 
-        // Purple glow on fast projectiles
-        bool fastActive = EEGStressManager.Instance != null
-                          && EEGStressManager.Instance.FastProjectileActive;
-        if (fastActive)
+        // Pellet glow reflects the active projectile modifier
+        var m = EEGStressManager.Instance;
+        if (m != null)
         {
             GlowEffect pelletGlow = pellet.GetComponent<GlowEffect>();
             if (pelletGlow != null)
-                pelletGlow.SetGlow(true, fastProjectileGlowColor);
+            {
+                if      (m.FastProjectileActive) pelletGlow.SetGlow(true, fastProjectileGlowColor);
+                else if (m.SlowProjectileActive) pelletGlow.SetGlow(true, slowProjectileGlowColor);
+            }
         }
 
         Destroy(pellet, 6f);

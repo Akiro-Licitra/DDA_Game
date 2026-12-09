@@ -1,43 +1,61 @@
-using UnityEngine;
-using OscJack;
 using System.Collections.Generic;
+using System.Threading;
+using OscJack;
+using UnityEngine;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 public class EEGOscReceiver : MonoBehaviour
 {
     public int listenPort = 6969;
     OscServer server;
 
-    // --- Simulation Toggle ---
-    public bool simulateEEG = false;     // <- Turn ON to simulate EEG
-    public float simulationSpeed = 0.05f; // how fast values drift
+    // --- Simulation Toggle (0-1 scale, matches band-OSC.py) ---
+    public bool  simulateEEG     = false;
+    public float simulationSpeed = 0.05f;
 
-    // Raw + Smoothed EEG data
+    [Header("Signal detection")]
+    [Tooltip("Seconds without an OSC packet before the signal counts as lost")]
+    public float signalTimeout = 5f;
+
     private float rawEegRatio = 0f;
-    public  float eegRatio    = 0f;
+    public  float eegRatio    = 0f;      // smoothed (10 packets), for display / legacy
+    /// <summary>Latest packet value, unsmoothed. EEGStressManager does its own faster smoothing.</summary>
+    public  float RawRatio    => rawEegRatio;
 
-    // Smoothing
-    public int smoothingWindowSize = 10;
+    public int smoothingWindowSize = 10; // ~15 s of EEG (one packet per ~1.5 s)
     private Queue<float> ratioWindow = new Queue<float>();
+    private readonly object windowLock = new object();
 
-    // Gameplay variables
-    // stressMode is READ by FirstPersonMovement to trigger the 15-second stress window.
-    // It changes whenever ballDamage tier changes (e.g. 0 -> 1 or 1 -> 2).
-    public int stressMode  = 0;
-    public int ballDamage  = 1;
-
-    // Track last stressMode so we can emit a new value on change
+    // Legacy field (FirstPersonMovement fallback only). Thresholds match EEGStressManager.
+    public int stressMode = 0;
+    public int ballDamage = 1;
     private int lastStressMode = 0;
+
+    // OSC callbacks run on a worker thread, so Time.time can't be used there.
+    private static readonly Stopwatch clock = Stopwatch.StartNew();
+    private long lastPacketMs = -1;
+
+    /// <summary>True when simulating, or when a packet arrived within signalTimeout.</summary>
+    public bool HasSignal
+    {
+        get
+        {
+            if (simulateEEG) return true;
+            long last = Interlocked.Read(ref lastPacketMs);
+            return last >= 0 && (clock.ElapsedMilliseconds - last) < signalTimeout * 1000f;
+        }
+    }
 
     void Start()
     {
         if (!simulateEEG)
         {
             server = new OscServer(listenPort);
-
             server.MessageDispatcher.AddCallback(
                 "/eeg_ratio",
                 (string address, OscDataHandle data) =>
                 {
+                    Interlocked.Exchange(ref lastPacketMs, clock.ElapsedMilliseconds);
                     ReceiveEEG(data.GetElementAsFloat(0));
                 }
             );
@@ -46,61 +64,38 @@ public class EEGOscReceiver : MonoBehaviour
 
     void Update()
     {
-        if (simulateEEG)
-        {
-            float simulated = SimulateEegRatio();
-            ReceiveEEG(simulated);
-        }
+        if (simulateEEG) ReceiveEEG(SimulateEegRatio());
 
-        // Derive stress tier from eegRatio thresholds.
-        // Adjust thresholds to taste.
-        int newStressMode = ComputeStressMode(eegRatio);
+        var mgr = EEGStressManager.Instance;
 
-        // Only write a new value when the tier actually changes,
-        // so FirstPersonMovement can edge-detect the transition.
+        // Passive tier comes from the manager so thresholds live in one place.
+        int newStressMode = mgr != null ? Mathf.Max(0, mgr.StressTier) : 0;
         if (newStressMode != lastStressMode)
         {
             stressMode     = newStressMode;
             lastStressMode = newStressMode;
         }
 
+        // Tier 0 = 1 dmg, tier 1 = 2 dmg, tier 2 (past healthy focus) = 3 dmg
         ballDamage = stressMode + 1;
 
-        // Example scaling (retained from original)
         transform.localScale = Vector3.one * (1.0f + eegRatio);
     }
 
-    // -------------------------------------------------------------------------
-    // Stress tier logic — edit thresholds here
-    // -------------------------------------------------------------------------
-    private int ComputeStressMode(float ratio)
-    {
-        if (ratio >= 1.2f) return 2;   // high stress
-        if (ratio >= 0.8f) return 1;   // moderate stress
-        return 0;                       // calm
-    }
-
-    // -------------------------------------------------------------------------
-    // EEG receive + smoothing
-    // -------------------------------------------------------------------------
     private void ReceiveEEG(float value)
     {
-        rawEegRatio = value;    
+        rawEegRatio = value;
+        lock (windowLock)
+        {
+            ratioWindow.Enqueue(rawEegRatio);
+            if (ratioWindow.Count > smoothingWindowSize) ratioWindow.Dequeue();
 
-        ratioWindow.Enqueue(rawEegRatio);
-        if (ratioWindow.Count > smoothingWindowSize)
-            ratioWindow.Dequeue();
-
-        float sum = 0f;
-        foreach (var v in ratioWindow)
-            sum += v;
-
-        eegRatio = sum / ratioWindow.Count;
+            float sum = 0f;
+            foreach (var v in ratioWindow) sum += v;
+            eegRatio = sum / ratioWindow.Count;
+        }
     }
 
-    // -------------------------------------------------------------------------
-    // EEG Simulation
-    // -------------------------------------------------------------------------
     private float simulatedBase = 0.5f;
     private float velocity      = 0f;
 
@@ -108,15 +103,10 @@ public class EEGOscReceiver : MonoBehaviour
     {
         velocity += Random.Range(-0.05f, 0.05f) * simulationSpeed;
         velocity  = Mathf.Clamp(velocity, -0.02f, 0.02f);
-
         simulatedBase += velocity;
-        simulatedBase  = Mathf.Clamp(simulatedBase, 0.2f, 1.5f);
-
+        simulatedBase  = Mathf.Clamp(simulatedBase, 0.05f, 1.0f);   // full 0-1 range so every DDA zone is reachable
         return simulatedBase;
     }
 
-    void OnDestroy()
-    {
-        server?.Dispose();
-    }
+    void OnDestroy() { server?.Dispose(); }
 }

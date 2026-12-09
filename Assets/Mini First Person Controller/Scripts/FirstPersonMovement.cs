@@ -123,6 +123,13 @@ public class FirstPersonMovement : MonoBehaviour
         float drainRate = BaseSprintDrain * (inStressMode ? StressDrainMultiplier : 1f);
         float regenRate = BaseRegenRate   * (inStressMode ? StressRegenMultiplier : 1f);
 
+        // DDA easier modifier: half drain, double regen
+        if (EEGStressManager.Instance != null && EEGStressManager.Instance.StaminaBoostActive)
+        {
+            drainRate *= 0.5f;
+            regenRate *= 2f;
+        }
+
         if (IsRunning)
         {
             // Drain stamina while actively sprinting

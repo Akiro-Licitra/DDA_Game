@@ -8,6 +8,9 @@ public class PlayerShooter : MonoBehaviour
     public float      shootForce = 20f;
     public int        maxBalls   = 6;
 
+    /// <summary>Fired each time a ball is shot. Used by PerformanceTracker for accuracy.</summary>
+    public static event System.Action OnShotFired;
+
     // Read by BulletUI
     public int BallsUsed      => activeBalls.Count;
     public int BallsRemaining => maxBalls - activeBalls.Count;
@@ -50,6 +53,7 @@ public class PlayerShooter : MonoBehaviour
         rb.AddForce(shootPoint.forward * shootForce, ForceMode.Impulse);
 
         activeBalls.Add(ball);
+        OnShotFired?.Invoke();
     }
 
     void Reload()
