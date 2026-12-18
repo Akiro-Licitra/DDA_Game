@@ -1,0 +1,20 @@
+# EEG and non-EEG Dynamic Difficulty Adjustment
+## Akiro Licitra
+
+
+This project uses a blind experimental approach to test dynamic difficulty adjustment (DDA) that is affected either by EEG and focus levels, or raw performance statistics. 
+
+
+In a first terminal, run:
+```
+python main.py
+```
+
+
+Then, while that is still running, in a second terminal navigate to tools and run:
+```
+python band-OSC.py --ip 127.0.0.1 --port 6969 --tag P01
+```
+
+
+
