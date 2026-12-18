@@ -16,5 +16,6 @@ Then, while that is still running, in a second terminal navigate to tools and ru
 python band-OSC.py --ip 127.0.0.1 --port 6969 --tag P01
 ```
 
+In the experimental shortcuts, there are two .bat files. Please adjust these paths as needed to fit your own machine.
 
 
